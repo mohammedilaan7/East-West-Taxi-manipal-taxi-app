@@ -1,0 +1,529 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>East West Taxi | Owner Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#081326;--panel:#11213d;--gold:#e8b84a;--text:#f4f6fb;--muted:#a9b6d0;--line:#2a3d60;--green:#42d69a;--red:#ff7777}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:radial-gradient(900px 500px at 80% 0,#1c3562,var(--bg) 70%) fixed;color:var(--text);font:15px/1.5 "Segoe UI",Arial,sans-serif;min-height:100vh}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:10px 14px;background:var(--gold);color:#101a2c;font-weight:700}
+button:hover{filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:wait}
+button.ghost{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+button.danger{background:#702e3d;color:white}
+input,select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);min-width:0}
+label{display:block;font-weight:600;margin:10px 0 5px}
+small,.muted{color:var(--muted)}
+header{padding:16px 22px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1,h1{font:700 1.6rem Georgia,serif;color:var(--gold)}
+header small{display:block}
+#shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 80px)}
+nav{padding:14px;background:#0c1a32;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+nav button{background:transparent;color:var(--muted);text-align:left}
+nav button.on{background:var(--gold);color:var(--bg)}
+main{padding:24px;min-width:0;max-width:1500px;width:100%;margin:auto}
+h2{font:700 1.8rem Georgia,serif;margin-bottom:18px}
+h3{margin:20px 0 12px}
+h4{font-size:1.1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:13px}
+.stat,.box,.trip{background:linear-gradient(145deg,#172d50,#10203b);border:1px solid #e8b84a40;border-radius:13px;padding:16px;box-shadow:0 8px 24px #0004}
+.stat{border-left:4px solid var(--gold)}
+.stat span{color:var(--muted);font-size:.9rem}
+.stat b{display:block;color:var(--gold);font:700 1.5rem Georgia,serif;margin-top:5px;overflow-wrap:anywhere}
+.bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
+.bar>*{width:auto;flex:0 1 auto}
+.bar input{min-width:130px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--gold)}
+td button{padding:7px 9px;margin:2px}
+.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
+.trip{border-top:3px solid var(--gold);overflow-wrap:anywhere}
+.trip p{color:var(--muted);margin:6px 0}
+.trip .fare{font:700 1.4rem Georgia,serif;color:var(--gold)}
+.tag,.status{display:inline-block;padding:3px 9px;border:1px solid var(--line);border-radius:20px;font-size:.82rem}
+.paid,.active{color:var(--green);border-color:var(--green)}
+.remaining,.inactive{color:var(--gold);border-color:var(--gold)}
+.removed{color:var(--red);border-color:var(--red)}
+.chart{height:220px;display:flex;align-items:flex-end;gap:5px;padding:15px;overflow:hidden}
+.chart div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:11px}
+.chart i{display:block;background:var(--gold);border-radius:5px 5px 0 0;min-height:2px}
+.center{min-height:calc(100vh - 8px);display:grid;place-items:center;padding:20px}
+.login{width:100%;max-width:420px;padding:30px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:16px;box-shadow:0 20px 60px #0008}
+.login p{color:var(--muted);margin:8px 0 20px}
+.login button[type=submit]{width:100%;margin-top:18px}
+#msg{color:var(--red);margin-top:12px;min-height:24px}
+#note{padding:8px 22px;color:var(--gold)}
+#note:empty{display:none}
+dialog{margin:auto;width:min(720px,95vw);max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--gold);border-radius:15px;padding:22px}
+dialog::backdrop{background:#000b}
+.modalgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.time{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+.empty{padding:20px;color:var(--muted)}
+@media(max-width:760px){
+#shell{display:block}
+nav{position:sticky;top:0;z-index:5;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}
+nav button{white-space:nowrap;padding:10px}
+main{padding:14px}
+header{padding:13px}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat{padding:12px}
+.stat b{font-size:1.2rem}
+.modalgrid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<section id="loginView" class="center">
+<form class="login" id="loginForm">
+<h1>East West Taxi</h1>
+<p>Owner Management Portal</p>
+<label>Email</label>
+<input id="email" type="email" autocomplete="username" required placeholder="owner@eastwesttaxi.com">
+<label>Password</label>
+<div class="bar" style="flex-wrap:nowrap">
+<input id="password" type="password" autocomplete="current-password" required>
+<button type="button" class="ghost" id="togglePassword">Show</button>
+</div>
+<button type="submit" id="loginBtn" disabled>Connecting...</button>
+<p id="msg" role="alert"></p>
+</form>
+</section>
+
+<div id="appView" hidden>
+<header>
+<div><h1 id="businessName">East West Taxi</h1><small id="businessLocation"></small></div>
+<button class="ghost" id="logoutBtn">Log out</button>
+</header>
+<div id="note" role="status"></div>
+<div id="shell">
+<nav id="nav"></nav>
+<main id="view"><div class="box">Loading...</div></main>
+</div>
+</div>
+<dialog id="dlg"></dialog>
+
+<script>
+(function(){
+"use strict";
+
+const SUPABASE_URL="https://gsbsbyuvratyeubrjqia.supabase.co";
+const SUPABASE_KEY="sb_publishable_k4mVZ7k3h9YoekgFqSpBYQ_5GyQz69M";
+const OWNER_EMAIL="owner@eastwesttaxi.com";
+
+const $=id=>document.getElementById(id);
+let sb=null;
+let data={bookings:[],drivers:[],vehicles:[],settings:{}};
+let page="Dashboard",selectedDriver=null,driverShowRemoved=false,vehicleShowRemoved=false;
+let reportType="all",reportMonth=new Date().toISOString().slice(0,7),reportYear=String(new Date().getFullYear());
+let filters={q:"",from:"",to:""};
+
+const pages=["Dashboard","Bookings","Drivers","Vehicles","Revenue","Settings","Backup"];
+const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function money(v){return "₹"+(Number(v)||0).toLocaleString("en-IN",{maximumFractionDigits:2});}
+function n(v){return Number(v)||0;}
+function today(){let d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
+function note(t){$("note").textContent=t||"";}
+function pending(b){return Math.max(n(b.fare)-n(b.amount_received),0);}
+function sum(a,f){return a.reduce((s,x)=>s+f(x),0);}
+function time12(t){if(!t)return "—";let h=Number(String(t).slice(0,2));return String(h%12||12).padStart(2,"0")+":"+String(t).slice(3,5)+(h<12?" AM":" PM");}
+function get(table,id){return data[table].find(x=>String(x.id)===String(id));}
+function driverName(b){return get("drivers",b.driver_id)?.name||b.driver_name||"Removed / Unassigned";}
+function vehicleName(b){return get("vehicles",b.vehicle_id)?.name||b.vehicle_name||"Removed / Unassigned";}
+function stat(t,v){return `<div class="stat"><span>${esc(t)}</span><b>${v}</b></div>`;}
+function btn(a,id,t,cls=""){return `<button type="button" class="${cls}" data-action="${a}" data-id="${esc(id||"")}">${t}</button>`;}
+function empty(t){return `<div class="box empty">${esc(t)}</div>`;}
+function options(items,chosen){return items.map(x=>`<option value="${esc(x[0])}" ${String(x[0])===String(chosen)?"selected":""}>${esc(x[1])}</option>`).join("");}
+
+async function query(q){const r=await q;if(r.error)throw r.error;return r.data;}
+async function loadTable(table,order){return await query(sb.from(table).select("*").order(order,{ascending:false}).limit(5000));}
+async function refresh(){
+ const r=await Promise.all([
+  loadTable("bookings","booking_date"),
+  loadTable("drivers","created_at"),
+  loadTable("vehicles","created_at"),
+  query(sb.from("business_settings").select("*").limit(1))
+ ]);
+ data={bookings:r[0]||[],drivers:r[1]||[],vehicles:r[2]||[],settings:(r[3]||[])[0]||{}};
+}
+async function seedDefaults(){
+ let changed=false;
+ if(data.drivers.length===0){
+  await query(sb.from("drivers").insert(["Driver 1","Driver 2","Driver 3"].map(name=>({name,active:true,removed:false}))));
+  changed=true;
+ }
+ if(data.vehicles.length===0){
+  await query(sb.from("vehicles").insert(["Innova Crysta","Sedan 1","Sedan 2","Sedan 3","Sedan 4","Sedan 5"].map(name=>({name,active:true,removed:false}))));
+  changed=true;
+ }
+ if(changed)await refresh();
+}
+async function save(q){
+ note("Saving...");
+ try{await query(q);await refresh();render();note("Saved successfully.");return true;}
+ catch(e){note("Not saved: "+e.message);alert("Could not save:\n"+e.message);return false;}
+}
+
+function showLogin(message){
+ $("appView").hidden=true;$("loginView").hidden=false;
+ $("password").value="";$("loginBtn").disabled=false;$("loginBtn").textContent="Log in";$("msg").textContent=message||"";
+}
+function isOwner(user){return !!user&&String(user.email||"").toLowerCase()===OWNER_EMAIL;}
+async function enter(user){
+ if(!isOwner(user)){await sb.auth.signOut();showLogin("Access denied. Only the owner account can use this portal.");return;}
+ $("loginView").hidden=true;$("appView").hidden=false;await startApp();
+}
+async function startApp(){
+ $("view").innerHTML='<div class="box">Loading your records...</div>';
+ try{await refresh();await seedDefaults();render();}
+ catch(e){$("view").innerHTML=`<div class="box"><h3>Could not load records</h3><p>${esc(e.message)}</p>${btn("retry","","Try again")}</div>`;}
+}
+async function init(){
+ if(!window.supabase){$("msg").textContent="Supabase library failed to load. Check your internet and refresh.";return;}
+ try{
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true}});
+  $("loginBtn").disabled=false;$("loginBtn").textContent="Log in";
+  const {data:{session},error}=await sb.auth.getSession();if(error)throw error;
+  if(session){const {data:{user},error:e}=await sb.auth.getUser();if(e)throw e;await enter(user);}else showLogin("");
+ }catch(e){showLogin("Connection error: "+e.message);}
+}
+$("togglePassword").onclick=()=>{$("password").type=$("password").type==="password"?"text":"password";$("togglePassword").textContent=$("password").type==="password"?"Show":"Hide";};
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!sb)return;
+ const email=$("email").value.trim().toLowerCase(),password=$("password").value;
+ if(email!==OWNER_EMAIL){$("msg").textContent="Only the owner account is allowed.";return;}
+ $("loginBtn").disabled=true;$("loginBtn").textContent="Logging in...";
+ try{const {data:r,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await enter(r.user);}
+ catch(err){$("msg").textContent=/invalid login/i.test(err.message)?"Incorrect email or password.":err.message;}
+ finally{$("loginBtn").disabled=false;$("loginBtn").textContent="Log in";}
+});
+$("logoutBtn").onclick=async()=>{try{await sb.auth.signOut({scope:"local"});}catch(e){}showLogin("");};
+
+function renderNav(){
+ $("nav").innerHTML=pages.map((p,i)=>`<button data-action="nav" data-id="${p}" class="${page===p?"on":""}">${["▦","▣","♙","🚕","₹","⚙","⬇"][i]} ${p}</button>`).join("");
+}
+function render(){
+ $("businessName").textContent=data.settings.business_name||"East West Taxi";
+ $("businessLocation").textContent=data.settings.business_location||"";
+ renderNav();
+ const views={Dashboard:dashboard,Bookings:bookingsPage,Drivers:driversPage,Vehicles:vehiclesPage,Revenue:revenuePage,Settings:settingsPage,Backup:backupPage};
+ $("view").innerHTML=`<h2>${page}</h2>${views[page]()}`;
+}
+
+function chart(year){
+ const vals=months.map((m,i)=>sum(data.bookings.filter(b=>(b.booking_date||"").startsWith(year+"-"+String(i+1).padStart(2,"0"))),b=>n(b.fare)));
+ const max=Math.max(1,...vals);
+ return `<div class="box chart">${vals.map((v,i)=>`<div title="${money(v)}"><span>${v?esc(v>=1000?(v/1000).toFixed(1)+"k":v):""}</span><i style="height:${Math.max(v?3:0,v/max*80)}%"></i><small>${months[i]}</small></div>`).join("")}</div>`;
+}
+function dashboard(){
+ const b=data.bookings,comm=sum(b,x=>n(x.driver_commission)),paid=sum(b.filter(x=>x.commission_paid),x=>n(x.driver_commission));
+ return `<div class="grid">
+ ${stat("Total bookings",b.length)}
+ ${stat("Total fare revenue",money(sum(b,x=>n(x.fare))))}
+ ${stat("Amount received",money(sum(b,x=>n(x.amount_received))))}
+ ${stat("Customer payments pending",money(sum(b,pending)))}
+ ${stat("Active drivers",data.drivers.filter(x=>x.active!==false&&!x.removed).length)}
+ ${stat("Active vehicles",data.vehicles.filter(x=>x.active!==false&&!x.removed).length)}
+ ${stat("Driver commission",money(comm))}
+ ${stat("Commission remaining",money(comm-paid))}
+ </div><h3>Monthly revenue – ${new Date().getFullYear()}</h3>${chart(String(new Date().getFullYear()))}
+ <h3>Recent bookings</h3>${bookingCards(b.slice(0,5))}`;
+}
+
+function bookingsPage(){
+ return `<div class="bar">${btn("newbooking","","+ Add booking")}<input data-filter="q" placeholder="Search customer, phone, driver..." value="${esc(filters.q)}"><label>From <input type="date" data-filter="from" value="${filters.from}"></label><label>To <input type="date" data-filter="to" value="${filters.to}"></label></div><div id="bookingList">${bookingCards(filteredBookings())}</div>`;
+}
+function filteredBookings(){
+ const q=filters.q.toLowerCase();
+ return data.bookings.filter(b=>{
+  const hay=[b.customer_name,b.phone,b.pickup,b.dropoff,driverName(b),vehicleName(b)].join(" ").toLowerCase();
+  return (!q||hay.includes(q))&&(!filters.from||b.booking_date>=filters.from)&&(!filters.to||b.booking_date<=filters.to);
+ });
+}
+function bookingCards(list){
+ if(!list.length)return empty("No bookings found.");
+ return `<div class="trips">${list.map(b=>`<article class="trip">
+ <h4>${esc(b.customer_name||"Customer")}</h4><p>${esc(b.booking_date)} · ${time12(b.pickup_time)}</p>
+ <p>☎ ${esc(b.phone)}</p><p>From: ${esc(b.pickup)}</p><p>To: ${esc(b.dropoff)}</p>
+ <p>Driver: <b>${esc(driverName(b))}</b><br>Vehicle: ${esc(vehicleName(b))}</p>
+ <p>Fare: ${money(b.fare)} · Received: ${money(b.amount_received)}</p>
+ <p>Driver commission: <b>${money(b.driver_commission)}</b></p>
+ <span class="status ${b.commission_paid?"paid":"remaining"}">${b.commission_paid?"Commission Paid":"Remaining to Pay"}</span>
+ <p class="fare">${money(pending(b))} customer balance</p>
+ <div class="bar">${btn("details",b.id,"View")}${btn("editbooking",b.id,"Edit")}${btn("deletebooking",b.id,"Delete","danger")}</div>
+ </article>`).join("")}</div>`;
+}
+function activeOptions(table,chosen){
+ return [["","Not assigned"],...data[table].filter(x=>!x.removed&&(x.active!==false||String(x.id)===String(chosen))).map(x=>[x.id,x.name])];
+}
+function openBooking(b={}){
+ const t=b.pickup_time||"09:00",hour=Number(t.slice(0,2)),pad=x=>String(x).padStart(2,"0");
+ let types=["One Way","Round Trip","Local","Outstation","Airport"];
+ if(b.trip_type&&!types.includes(b.trip_type))types.push(b.trip_type);
+ $("dlg").innerHTML=`<form id="bookingForm" data-id="${esc(b.id||"")}">
+ <h3>${b.id?"Edit booking":"Add new booking"}</h3><div class="modalgrid">
+ <div><label>Customer name</label><input name="customer_name" required value="${esc(b.customer_name)}"></div>
+ <div><label>Phone</label><input name="phone" type="tel" required value="${esc(b.phone)}"></div>
+ <div><label>Booking date</label><input name="booking_date" type="date" required value="${esc(b.booking_date||today())}"></div>
+ <div><label>Pickup time</label><div class="time">
+ <select name="hh">${options(Array.from({length:12},(_,i)=>[pad(i+1),pad(i+1)]),pad(hour%12||12))}</select>
+ <select name="mm">${options(Array.from({length:60},(_,i)=>[pad(i),pad(i)]),t.slice(3,5))}</select>
+ <select name="ap">${options([["AM","AM"],["PM","PM"]],hour<12?"AM":"PM")}</select>
+ </div></div></div>
+ <label>Pickup location</label><input name="pickup" required value="${esc(b.pickup)}">
+ <div class="bar">${btn("gps","","Use Current Location","ghost")}<small id="gpsMsg">GPS needs location permission.</small></div>
+ <label>Drop location</label><input name="dropoff" required value="${esc(b.dropoff)}">
+ <div class="modalgrid">
+ <div><label>Trip type</label><select name="trip_type">${options(types.map(x=>[x,x]),b.trip_type||"One Way")}</select></div>
+ <div><label>Vehicle</label><select name="vehicle_id">${options(activeOptions("vehicles",b.vehicle_id),b.vehicle_id||"")}</select></div>
+ <div><label>Driver</label><select name="driver_id">${options(activeOptions("drivers",b.driver_id),b.driver_id||"")}</select></div>
+ <div><label>Total trip fare ₹</label><input name="fare" type="number" min="0" step=".01" required value="${esc(b.fare??"")}"></div>
+ <div><label>Amount received ₹</label><input name="amount_received" type="number" min="0" step=".01" value="${esc(b.amount_received??0)}"></div>
+ <div><label>Driver commission ₹</label><input name="driver_commission" type="number" min="0" step=".01" value="${esc(b.driver_commission??0)}"></div>
+ <div><label>Commission payment status</label><select name="commission_paid">${options([["false","Remaining to Pay"],["true","Paid"]],String(!!b.commission_paid))}</select></div>
+ </div><div class="bar"><button type="submit">Save booking</button><button type="button" class="ghost" data-action="close">Cancel</button></div>
+ </form>`;
+ $("dlg").showModal();
+}
+function details(b){
+ if(!b)return;
+ const rows=[["Customer",b.customer_name],["Phone",b.phone],["Date",b.booking_date],["Pickup time",time12(b.pickup_time)],["Pickup",b.pickup],["Drop",b.dropoff],["Trip type",b.trip_type],["Vehicle",vehicleName(b)],["Driver",driverName(b)],["Fare",money(b.fare)],["Amount received",money(b.amount_received)],["Customer balance",money(pending(b))],["Driver commission",money(b.driver_commission)],["Commission status",b.commission_paid?"Paid":"Remaining to Pay"]];
+ $("dlg").innerHTML=`<h3>Booking details</h3>${rows.map(r=>`<p style="margin:10px 0"><small>${esc(r[0])}</small><br><b>${esc(r[1])}</b></p>`).join("")}<div class="bar">${btn("close","","Close")}</div>`;
+ $("dlg").showModal();
+}
+
+function driversPage(){
+ if(selectedDriver){
+  const d=get("drivers",selectedDriver);
+  if(d)return driverProfile(d);
+  selectedDriver=null;
+ }
+ const list=data.drivers.filter(d=>driverShowRemoved?!!d.removed:!d.removed)
+ .sort((a,b)=>Number(!!a.removed)-Number(!!b.removed)||Number(a.active===false)-Number(b.active===false)||a.name.localeCompare(b.name));
+ return `<div class="bar">
+ <form id="addDriver" class="bar"><input name="name" required placeholder="New driver name"><button>Add driver</button></form>
+ ${btn("showremoved","",""+(driverShowRemoved?"Show current drivers":"Show removed drivers"),"ghost")}
+ </div>
+ ${list.length?`<div class="box scroll"><table><tr><th>Driver</th><th>Activity</th><th>Trips</th><th>Commission</th><th>Actions</th></tr>
+ ${list.map(d=>{
+  const trips=data.bookings.filter(b=>String(b.driver_id)===String(d.id));
+  const comm=sum(trips,b=>n(b.driver_commission));
+  return `<tr><td><b>${esc(d.name)}</b></td>
+  <td><span class="tag ${d.removed?"removed":d.active===false?"inactive":"active"}">${d.removed?"Removed":d.active===false?"Inactive":"Active"}</span></td>
+  <td>${trips.length}</td><td>${money(comm)}</td><td>
+  ${btn("profile",d.id,"View report")}
+  ${!d.removed?btn("editdriver",d.id,"Edit"):""}
+  ${!d.removed?btn("toggleDriver",d.id,d.active===false?"Activate":"Deactivate"):""}
+  ${!d.removed?btn("removeDriver",d.id,"Remove","danger"):btn("restoreDriver",d.id,"Restore")}
+  </td></tr>`;
+ }).join("")}</table></div>`:empty(driverShowRemoved?"No removed drivers.":"No current drivers. Add a driver above.")}`;
+}
+function driverProfile(d){
+ const all=data.bookings.filter(b=>String(b.driver_id)===String(d.id));
+ let list=all;
+ if(reportType==="month")list=all.filter(b=>(b.booking_date||"").startsWith(reportMonth));
+ if(reportType==="year")list=all.filter(b=>(b.booking_date||"").startsWith(reportYear));
+ const earned=sum(list,b=>n(b.driver_commission));
+ const paid=sum(list.filter(b=>b.commission_paid),b=>n(b.driver_commission));
+ const fare=sum(list,b=>n(b.fare));
+ const days=new Set(list.map(b=>b.booking_date)).size;
+ const extra=reportType==="month"?`<input type="month" id="reportMonth" value="${reportMonth}">`:reportType==="year"?`<select id="reportYear">${options(getYears().map(y=>[y,y]),reportYear)}</select>`:"";
+ return `<div class="bar">${btn("back","","← Back to drivers")}${!d.removed?btn("editdriver",d.id,"Edit driver"):""}<span class="tag ${d.removed?"removed":d.active===false?"inactive":"active"}">${d.removed?"Removed":d.active===false?"Inactive":"Active"}</span></div>
+ <h3>${esc(d.name)} – Driver report</h3>
+ <div class="bar"><select id="reportType">${options([["all","All time"],["month","Monthly report"],["year","Yearly report"]],reportType)}</select>${extra}</div>
+ <div class="grid">
+ ${stat("Total trips",list.length)}
+ ${stat("Days worked",days)}
+ ${stat("Total trip fare",money(fare))}
+ ${stat("Commission earned",money(earned))}
+ ${stat("Commission paid",money(paid))}
+ ${stat("Remaining to pay",money(earned-paid))}
+ </div><h3>Trip history</h3>
+ ${list.length?`<div class="box scroll"><table><tr><th>Date</th><th>Time</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>Vehicle</th><th>Fare</th><th>Commission</th><th>Status</th><th>Action</th></tr>
+ ${list.map(b=>`<tr><td>${esc(b.booking_date)}</td><td>${time12(b.pickup_time)}</td><td>${esc(b.customer_name)}</td><td>${esc(b.pickup)}</td><td>${esc(b.dropoff)}</td><td>${esc(vehicleName(b))}</td><td>${money(b.fare)}</td><td>${money(b.driver_commission)}</td><td><span class="status ${b.commission_paid?"paid":"remaining"}">${b.commission_paid?"Paid":"Remaining"}</span></td><td>${btn("pay",b.id,b.commission_paid?"Mark remaining":"Mark paid")}</td></tr>`).join("")}</table></div>`:empty("No trips found for this period.")}`;
+}
+function getYears(){return [...new Set([String(new Date().getFullYear()),...data.bookings.map(b=>(b.booking_date||"").slice(0,4)).filter(Boolean)])].sort().reverse();}
+
+function vehiclesPage(){
+ const list=data.vehicles.filter(v=>vehicleShowRemoved?!!v.removed:!v.removed)
+ .sort((a,b)=>Number(!!a.removed)-Number(!!b.removed)||Number(a.active===false)-Number(b.active===false)||a.name.localeCompare(b.name));
+ return `<div class="bar"><form id="addVehicle" class="bar"><input name="name" required placeholder="Vehicle name"><input name="number_plate" placeholder="Number plate"><button>Add vehicle</button></form>
+ ${btn("showRemovedVehicles","",""+(vehicleShowRemoved?"Show current vehicles":"Show removed vehicles"),"ghost")}</div>
+ ${list.length?`<div class="box scroll"><table><tr><th>Vehicle</th><th>Number plate</th><th>Activity</th><th>Trips</th><th>Actions</th></tr>
+ ${list.map(v=>{
+  const trips=data.bookings.filter(b=>String(b.vehicle_id)===String(v.id));
+  return `<tr><td><b>${esc(v.name)}</b></td><td>${esc(v.number_plate||"—")}</td>
+  <td><span class="tag ${v.removed?"removed":v.active===false?"inactive":"active"}">${v.removed?"Removed":v.active===false?"Inactive":"Active"}</span></td><td>${trips.length}</td><td>
+  ${!v.removed?btn("editvehicle",v.id,"Edit"):""}
+  ${!v.removed?btn("toggleVehicle",v.id,v.active===false?"Activate":"Deactivate"):""}
+  ${!v.removed?btn("removeVehicle",v.id,"Remove","danger"):btn("restoreVehicle",v.id,"Restore")}
+  </td></tr>`;
+ }).join("")}</table></div>`:empty("No vehicles found.")}`;
+}
+
+function revenuePage(){
+ const b=data.bookings,comm=sum(b,x=>n(x.driver_commission)),paid=sum(b.filter(x=>x.commission_paid),x=>n(x.driver_commission));
+ return `<div class="grid">
+ ${stat("Total trip fare",money(sum(b,x=>n(x.fare))))}
+ ${stat("Amount received",money(sum(b,x=>n(x.amount_received))))}
+ ${stat("Customer balance",money(sum(b,pending)))}
+ ${stat("Driver commission",money(comm))}
+ ${stat("Commission paid",money(paid))}
+ ${stat("Commission remaining",money(comm-paid))}
+ </div><h3>Monthly revenue</h3><div class="bar"><select id="revenueYear">${options(getYears().map(y=>[y,y]),String(new Date().getFullYear()))}</select></div><div id="revenueChart">${chart(String(new Date().getFullYear()))}</div>`;
+}
+function settingsPage(){
+ return `<form id="settingsForm" class="box"><label>Business name</label><input name="business_name" required value="${esc(data.settings.business_name||"East West Taxi")}"><label>Business location</label><input name="business_location" value="${esc(data.settings.business_location||"")}"><div class="bar"><button>Save settings</button></div></form>`;
+}
+function backupPage(){
+ return `<div class="box"><h3>Download your records</h3><p class="muted">Download a copy of your business data.</p><div class="bar">${btn("download","bookings","Bookings")}${btn("download","drivers","Drivers")}${btn("download","vehicles","Vehicles")}${btn("download","all","Everything")}</div></div>`;
+}
+function download(which){
+ const obj=which==="all"?data:data[which];
+ const blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="eastwest-"+which+"-"+today()+".json";a.click();URL.revokeObjectURL(url);
+}
+
+function locate(button){
+ const form=button.closest("form"),input=form.elements.pickup,msg=$("gpsMsg");
+ if(!navigator.geolocation||!window.isSecureContext){msg.textContent="GPS requires HTTPS or localhost.";return;}
+ button.disabled=true;msg.textContent="Finding location...";
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  try{
+   const u="https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+pos.coords.latitude+"&lon="+pos.coords.longitude;
+   const r=await fetch(u);if(!r.ok)throw Error("Address lookup failed");
+   const j=await r.json();input.value=j.display_name||pos.coords.latitude+","+pos.coords.longitude;
+   msg.textContent="Location added. Please check the address.";
+  }catch(e){input.value=pos.coords.latitude.toFixed(6)+", "+pos.coords.longitude.toFixed(6);msg.textContent="Coordinates added.";}
+  button.disabled=false;
+ },()=>{msg.textContent="Could not get location. Check browser permission.";button.disabled=false;},{enableHighAccuracy:true,timeout:15000});
+}
+
+document.addEventListener("click",async e=>{
+ const el=e.target.closest("[data-action]");if(!el)return;
+ const a=el.dataset.action,id=el.dataset.id;
+ try{
+  if(a==="nav"){page=id;selectedDriver=null;render();}
+  else if(a==="close")$("dlg").close();
+  else if(a==="retry")startApp();
+  else if(a==="newbooking")openBooking({});
+  else if(a==="editbooking")openBooking(get("bookings",id)||{});
+  else if(a==="details")details(get("bookings",id));
+  else if(a==="gps")locate(el);
+  else if(a==="profile"){selectedDriver=id;reportType="all";render();}
+  else if(a==="back"){selectedDriver=null;render();}
+  else if(a==="showremoved"){driverShowRemoved=!driverShowRemoved;selectedDriver=null;render();}
+  else if(a==="showRemovedVehicles"){vehicleShowRemoved=!vehicleShowRemoved;render();}
+  else if(a==="editdriver"){
+   const d=get("drivers",id);if(!d)return;
+   const name=prompt("Driver name",d.name);if(name&&name.trim())await save(sb.from("drivers").update({name:name.trim()}).eq("id",id));
+  }
+  else if(a==="toggleDriver"){
+   const d=get("drivers",id);if(d)await save(sb.from("drivers").update({active:d.active===false}).eq("id",id));
+  }
+  else if(a==="removeDriver"){
+   const d=get("drivers",id);if(!d)return;
+   if(confirm("Remove "+d.name+" from the current driver list? Old bookings and commission history will remain.")){
+    await save(sb.from("drivers").update({removed:true,active:false}).eq("id",id));
+    if(selectedDriver===id)selectedDriver=null;
+   }
+  }
+  else if(a==="restoreDriver"){
+   if(confirm("Restore this driver to the current list?"))await save(sb.from("drivers").update({removed:false,active:true}).eq("id",id));
+  }
+  else if(a==="editvehicle"){
+   const v=get("vehicles",id);if(!v)return;
+   const name=prompt("Vehicle name",v.name);if(name===null)return;
+   const plate=prompt("Number plate",v.number_plate||"");if(plate===null)return;
+   await save(sb.from("vehicles").update({name:name.trim(),number_plate:plate.trim().toUpperCase()||null}).eq("id",id));
+  }
+  else if(a==="toggleVehicle"){
+   const v=get("vehicles",id);if(v)await save(sb.from("vehicles").update({active:v.active===false}).eq("id",id));
+  }
+  else if(a==="removeVehicle"){
+   const v=get("vehicles",id);if(!v)return;
+   if(confirm("Remove "+v.name+" from the current vehicle list? Old booking history will remain."))await save(sb.from("vehicles").update({removed:true,active:false}).eq("id",id));
+  }
+  else if(a==="restoreVehicle"){
+   if(confirm("Restore this vehicle?"))await save(sb.from("vehicles").update({removed:false,active:true}).eq("id",id));
+  }
+  else if(a==="deletebooking"){
+   if(confirm("Permanently delete this booking?"))await save(sb.from("bookings").delete().eq("id",id));
+  }
+  else if(a==="pay"){
+   const b=get("bookings",id);if(!b)return;
+   const next=!b.commission_paid;
+   if(confirm(next?"Mark this commission as PAID?":"Mark this commission as REMAINING TO PAY?"))await save(sb.from("bookings").update({commission_paid:next}).eq("id",id));
+  }
+  else if(a==="download")download(id);
+ }catch(err){alert(err.message);}
+});
+
+document.addEventListener("input",e=>{
+ const k=e.target.dataset.filter;if(!k)return;
+ filters[k]=e.target.value;
+ const list=$("bookingList");if(list)list.innerHTML=bookingCards(filteredBookings());
+});
+document.addEventListener("change",e=>{
+ if(e.target.id==="reportType"){reportType=e.target.value;render();}
+ if(e.target.id==="reportMonth"){reportMonth=e.target.value;render();}
+ if(e.target.id==="reportYear"){reportYear=e.target.value;render();}
+ if(e.target.id==="revenueYear")$("revenueChart").innerHTML=chart(e.target.value);
+});
+
+document.addEventListener("submit",async e=>{
+ const f=e.target;if(f.id==="loginForm")return;
+ e.preventDefault();if(!f.reportValidity())return;
+ const v=Object.fromEntries(new FormData(f));
+ const submit=f.querySelector('button[type="submit"],button:not([type])');
+ if(submit)submit.disabled=true;
+ try{
+  if(f.id==="addDriver"){
+   await save(sb.from("drivers").insert({name:v.name.trim(),active:true,removed:false}));
+   f.reset();
+  }
+  else if(f.id==="addVehicle"){
+   await save(sb.from("vehicles").insert({name:v.name.trim(),number_plate:v.number_plate.trim().toUpperCase()||null,active:true,removed:false}));
+   f.reset();
+  }
+  else if(f.id==="settingsForm"){
+   await save(sb.from("business_settings").upsert({id:data.settings.id||1,business_name:v.business_name.trim(),business_location:v.business_location.trim()}));
+  }
+  else if(f.id==="bookingForm"){
+   const h=(Number(v.hh)%12)+(v.ap==="PM"?12:0);
+   const fare=n(v.fare),commission=n(v.driver_commission),received=n(v.amount_received);
+   if(fare<0||commission<0||received<0)throw Error("Amounts cannot be negative.");
+   const driver=get("drivers",v.driver_id),vehicle=get("vehicles",v.vehicle_id);
+   const payload={
+    customer_name:v.customer_name.trim(),phone:v.phone.trim(),booking_date:v.booking_date,
+    pickup_time:String(h).padStart(2,"0")+":"+v.mm,pickup:v.pickup.trim(),dropoff:v.dropoff.trim(),
+    trip_type:v.trip_type,vehicle_id:v.vehicle_id||null,vehicle_name:vehicle?.name||null,
+    driver_id:v.driver_id||null,driver_name:driver?.name||null,
+    fare,amount_received:received,driver_commission:commission,commission_paid:v.commission_paid==="true"
+   };
+   const ok=f.dataset.id
+    ?await save(sb.from("bookings").update(payload).eq("id",f.dataset.id))
+    :await save(sb.from("bookings").insert(payload));
+   if(ok)$("dlg").close();
+  }
+ }catch(err){alert("Could not save: "+err.message);}
+ finally{if(submit)submit.disabled=false;}
+});
+
+$("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close();});
+init();
+})();
+</script>
+</body>
+</html>
